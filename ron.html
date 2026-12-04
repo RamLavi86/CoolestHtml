@@ -87,22 +87,27 @@
   const b64enc = s => btoa(unescape(encodeURIComponent(s)));
   const b64dec = s => decodeURIComponent(escape(atob(s.replace(/\n/g, ''))));
 
-  async function load(){
+  async function getFile(withTok){
+    const h = { Accept: 'application/vnd.github+json' };
+    if (withTok && getTok()) h.Authorization = `Bearer ${getTok()}`;
+    const r = await fetch(`${API}?ref=${BRANCH}&t=${Date.now()}`, { headers: h, cache: 'no-store' });
+    if (!r.ok) throw new Error(`GitHub ${r.status}`);
+    return r.json();
+  }
+
+  async function load(msg = ''){
     status('טוען...');
-    try {
-      const h = { Accept: 'application/vnd.github+json' };
-      if (getTok()) h.Authorization = `Bearer ${getTok()}`;
-      const r = await fetch(`${API}?ref=${BRANCH}&t=${Date.now()}`, { headers: h, cache: 'no-store' });
-      if (!r.ok) throw new Error(r.status);
-      const j = await r.json();
-      sha = j.sha; data = JSON.parse(b64dec(j.content));
-    } catch (e) {
+    let j = null, err = '';
+    try { j = await getFile(true); } catch (e) { err = e.message; }
+    if (!j) { try { j = await getFile(false); } catch (e) { err = e.message; } }
+    if (j) { sha = j.sha; data = JSON.parse(b64dec(j.content)); }
+    else {
       const r = await fetch(PATH + '?t=' + Date.now(), { cache: 'no-store' });   // fallback: same folder
       data = await r.json(); sha = null;
     }
     PRICES = data.slots.map(s => s.price);
     punches = {}; data.slots.forEach((s, i) => { if (s.date) punches[i] = s.date; });
-    status(''); render();
+    status(msg); render();
   }
 
   async function save(){
@@ -115,7 +120,12 @@
       body: JSON.stringify({ message: 'Update Ron punch card', branch: BRANCH, sha,
         content: b64enc(JSON.stringify(data, null, 2) + '\n') })
     });
-    if (!r.ok) { status(`השמירה נכשלה (${r.status}). טוען מחדש...`); await load(); throw new Error(r.status); }
+    if (!r.ok) {
+      let why = ''; try { why = (await r.json()).message || ''; } catch {}
+      const hint = r.status === 401 ? ' – המפתח לא תקין' : r.status === 403 || r.status === 404 ? ' – למפתח אין הרשאת כתיבה ל-Contents בריפו CoolestHtml' : '';
+      await load(`השמירה נכשלה (${r.status})${hint}. ${why}`);
+      throw new Error('handled');
+    }
     sha = (await r.json()).content.sha;
     status('נשמר ✓');
   }
@@ -166,7 +176,7 @@
     const before = punches[pending];
     if (before) delete punches[pending]; else punches[pending] = today();
     render();
-    try { await save(); } catch { await load(); }
+    try { await save(); } catch (e) { if (e.message !== 'handled') await load(`השמירה נכשלה: ${e.message}`); }
   };
   document.getElementById('no').onclick = () => dlg.close();
 
