@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>כרטיסייה אצל רון</title>
+<style>
+  :root{
+    --bg:#f3efe6; --card:#fffdf7; --ink:#2b2620; --muted:#8a8073;
+    --line:#e3dccd; --accent:#c2410c; --punched:#2b2620; --ok:#15803d;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#1a1814; --card:#24211c; --ink:#f1ebe0; --muted:#a39889;
+      --line:#3a352d; --accent:#f97316; --punched:#f1ebe0; --ok:#4ade80; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+    min-height:100vh;display:flex;justify-content:center;padding:24px 16px}
+  .card{width:100%;max-width:520px;background:var(--card);border:1px solid var(--line);
+    border-radius:18px;padding:24px 20px;box-shadow:0 10px 30px rgba(0,0,0,.08)}
+  h1{margin:0 0 4px;font-size:1.6rem}
+  .sub{color:var(--muted);margin:0 0 20px;font-size:.95rem}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:22px}
+  .stat{border:1px dashed var(--line);border-radius:12px;padding:10px;text-align:center}
+  .stat b{display:block;font-size:1.35rem}
+  .stat span{color:var(--muted);font-size:.8rem}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  @media (max-width:380px){.grid{grid-template-columns:repeat(3,1fr)}}
+  .slot{aspect-ratio:1;border-radius:50%;border:2px dashed var(--muted);background:transparent;
+    color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;font:inherit;padding:4px;transition:transform .1s}
+  .slot:active{transform:scale(.95)}
+  .slot .n{font-size:.7rem;color:var(--muted)}
+  .slot .p{font-weight:700;font-size:1.05rem}
+  .slot.first{border-color:var(--accent)}
+  .slot.done{background:var(--punched);color:var(--card);border-style:solid;border-color:var(--punched)}
+  .slot.done .n{color:var(--card);opacity:.7}
+  .slot .d{font-size:.7rem;margin-top:2px}
+  .note{margin-top:20px;color:var(--muted);font-size:.8rem;line-height:1.5}
+  dialog{border:none;border-radius:16px;padding:22px;max-width:320px;width:90%;
+    background:var(--card);color:var(--ink);text-align:center}
+  dialog::backdrop{background:rgba(0,0,0,.45)}
+  dialog p{font-size:1.1rem;margin:0 0 18px}
+  .btns{display:flex;gap:10px}
+  .btns button{flex:1;padding:12px;border-radius:10px;border:1px solid var(--line);
+    font:inherit;font-size:1rem;cursor:pointer;background:transparent;color:var(--ink)}
+  .btns .yes{background:var(--accent);border-color:var(--accent);color:#fff}
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>כרטיסייה אצל רון</h1>
+  <p class="sub">כרטיסייה על 820 ₪ · שיעור ראשון 50 ₪, השאר 70 ₪</p>
+  <div class="stats">
+    <div class="stat"><b id="left">–</b><span>ניקובים נותרו</span></div>
+    <div class="stat"><b id="used">–</b><span>נוצל (₪)</span></div>
+    <div class="stat"><b id="bal">–</b><span>יתרה (₪)</span></div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <p class="note">לחיצה על משבצת ריקה מנקבת אותה עם התאריך של היום. לחיצה על משבצת מנוקבת מבטלת את הניקוב.
+  הניקובים נשמרים בדפדפן הזה בלבד.</p>
+</main>
+
+<dialog id="dlg">
+  <p id="q"></p>
+  <div class="btns"><button class="yes" id="yes">כן</button><button id="no">לא</button></div>
+</dialog>
+
+<script>
+  const KEY = 'ron-punchcard-v1';
+  const PRICES = [50, ...Array(11).fill(70)];           // 12 slots = 820 ₪
+  const SEED = { 0: '2026-11-27', 1: '2026-12-04' };     // already punched
+
+  let punches;
+  try { punches = JSON.parse(localStorage.getItem(KEY)) || SEED; } catch { punches = SEED; }
+  punches = { ...punches };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(punches)); } catch {} };
+
+  const today = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  };
+  const fmt = iso => { const [y,m,d] = iso.split('-'); return `${+d}.${+m}.${y.slice(2)}`; };
+
+  const grid = document.getElementById('grid');
+  const dlg = document.getElementById('dlg');
+  let pending = null;
+
+  function render(){
+    grid.innerHTML = '';
+    let used = 0, left = 0;
+    PRICES.forEach((price, i) => {
+      const date = punches[i];
+      if (date) used += price; else left++;
+      const b = document.createElement('button');
+      b.className = 'slot' + (i === 0 ? ' first' : '') + (date ? ' done' : '');
+      b.innerHTML = `<span class="n">#${i+1}</span><span class="p">${price}₪</span>` +
+                    (date ? `<span class="d">${fmt(date)}</span>` : '');
+      b.onclick = () => ask(i);
+      grid.appendChild(b);
+    });
+    document.getElementById('left').textContent = left;
+    document.getElementById('used').textContent = used;
+    document.getElementById('bal').textContent = 820 - used;
+  }
+
+  function ask(i){
+    pending = i;
+    document.getElementById('q').textContent = punches[i]
+      ? `לבטל את הניקוב של משבצת ${i+1} (${fmt(punches[i])})?`
+      : `לנקב את משבצת ${i+1} (${PRICES[i]} ₪) בתאריך ${fmt(today())}?`;
+    dlg.showModal();
+  }
+  document.getElementById('yes').onclick = () => {
+    if (punches[pending]) delete punches[pending]; else punches[pending] = today();
+    save(); render(); dlg.close();
+  };
+  document.getElementById('no').onclick = () => dlg.close();
+
+  render();
+</script>
+</body>
+</html>
