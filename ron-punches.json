@@ -1,0 +1,17 @@
+{
+  "total": 820,
+  "slots": [
+    { "price": 50, "date": "2026-11-27" },
+    { "price": 70, "date": "2026-12-04" },
+    { "price": 70, "date": null },
+    { "price": 70, "date": null },
+    { "price": 70, "date": null },
+    { "price": 70, "date": null },
+    { "price": 70, "date": null },
+    { "price": 70, "date": null },
+    { "price": 70, "date": null },
+    { "price": 70, "date": null },
+    { "price": 70, "date": null },
+    { "price": 70, "date": null }
+  ]
+}

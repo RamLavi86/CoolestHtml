@@ -59,7 +59,9 @@
   </div>
   <div class="grid" id="grid"></div>
   <p class="note">לחיצה על משבצת ריקה מנקבת אותה עם התאריך של היום. לחיצה על משבצת מנוקבת מבטלת את הניקוב.
-  הניקובים נשמרים בדפדפן הזה בלבד.</p>
+  הניקובים נשמרים בקובץ ron-punches.json בגיטהאב, כך שהם זהים בכל מכשיר.</p>
+  <p class="note" id="status"></p>
+  <p class="note"><a href="#" id="tokenLink">הגדרת מפתח גיטהאב במכשיר הזה</a></p>
 </main>
 
 <dialog id="dlg">
@@ -67,15 +69,61 @@
   <div class="btns"><button class="yes" id="yes">כן</button><button id="no">לא</button></div>
 </dialog>
 
-<script>
-  const KEY = 'ron-punchcard-v1';
-  const PRICES = [50, ...Array(11).fill(70)];           // 12 slots = 820 ₪
-  const SEED = { 0: '2026-11-27', 1: '2026-12-04' };     // already punched
+<dialog id="tokDlg">
+  <p>כדי לשמור ניקובים, הדבק Personal Access Token של גיטהאב עם הרשאת Contents: Read and write לריפו CoolestHtml. הוא נשמר רק במכשיר הזה.</p>
+  <input id="tokIn" type="password" dir="ltr" style="width:100%;padding:10px;margin-bottom:14px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink)">
+  <div class="btns"><button class="yes" id="tokSave">שמור</button><button id="tokCancel">ביטול</button></div>
+</dialog>
 
-  let punches;
-  try { punches = JSON.parse(localStorage.getItem(KEY)) || SEED; } catch { punches = SEED; }
-  punches = { ...punches };
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(punches)); } catch {} };
+<script>
+  const REPO = 'RamLavi86/CoolestHtml', BRANCH = 'main', PATH = 'ron-punches.json';
+  const API = `https://api.github.com/repos/${REPO}/contents/${PATH}`;
+  const TOK_KEY = 'ron-gh-token';
+  let data = null, sha = null, PRICES = [], punches = {};
+
+  const getTok = () => { try { return localStorage.getItem(TOK_KEY) || ''; } catch { return ''; } };
+  const setTok = t => { try { localStorage.setItem(TOK_KEY, t); } catch {} };
+  const status = t => document.getElementById('status').textContent = t;
+  const b64enc = s => btoa(unescape(encodeURIComponent(s)));
+  const b64dec = s => decodeURIComponent(escape(atob(s.replace(/\n/g, ''))));
+
+  async function load(){
+    status('טוען...');
+    try {
+      const h = { Accept: 'application/vnd.github+json' };
+      if (getTok()) h.Authorization = `Bearer ${getTok()}`;
+      const r = await fetch(`${API}?ref=${BRANCH}&t=${Date.now()}`, { headers: h, cache: 'no-store' });
+      if (!r.ok) throw new Error(r.status);
+      const j = await r.json();
+      sha = j.sha; data = JSON.parse(b64dec(j.content));
+    } catch (e) {
+      const r = await fetch(PATH + '?t=' + Date.now(), { cache: 'no-store' });   // fallback: same folder
+      data = await r.json(); sha = null;
+    }
+    PRICES = data.slots.map(s => s.price);
+    punches = {}; data.slots.forEach((s, i) => { if (s.date) punches[i] = s.date; });
+    status(''); render();
+  }
+
+  async function save(){
+    if (!getTok()) { openTok(); throw new Error('no token'); }
+    data.slots.forEach((s, i) => s.date = punches[i] || null);
+    status('שומר בגיטהאב...');
+    const r = await fetch(API, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${getTok()}`, Accept: 'application/vnd.github+json' },
+      body: JSON.stringify({ message: 'Update Ron punch card', branch: BRANCH, sha,
+        content: b64enc(JSON.stringify(data, null, 2) + '\n') })
+    });
+    if (!r.ok) { status(`השמירה נכשלה (${r.status}). טוען מחדש...`); await load(); throw new Error(r.status); }
+    sha = (await r.json()).content.sha;
+    status('נשמר ✓');
+  }
+
+  function openTok(){ document.getElementById('tokIn').value = getTok(); document.getElementById('tokDlg').showModal(); }
+  document.getElementById('tokenLink').onclick = e => { e.preventDefault(); openTok(); };
+  document.getElementById('tokSave').onclick = () => { setTok(document.getElementById('tokIn').value.trim()); document.getElementById('tokDlg').close(); load(); };
+  document.getElementById('tokCancel').onclick = () => document.getElementById('tokDlg').close();
 
   const today = () => {
     const d = new Date();
@@ -112,13 +160,17 @@
       : `לנקב את משבצת ${i+1} (${PRICES[i]} ₪) בתאריך ${fmt(today())}?`;
     dlg.showModal();
   }
-  document.getElementById('yes').onclick = () => {
-    if (punches[pending]) delete punches[pending]; else punches[pending] = today();
-    save(); render(); dlg.close();
+  document.getElementById('yes').onclick = async () => {
+    dlg.close();
+    if (!getTok()) { openTok(); return; }
+    const before = punches[pending];
+    if (before) delete punches[pending]; else punches[pending] = today();
+    render();
+    try { await save(); } catch { await load(); }
   };
   document.getElementById('no').onclick = () => dlg.close();
 
-  render();
+  load();
 </script>
 </body>
 </html>
