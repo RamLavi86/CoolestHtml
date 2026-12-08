@@ -42,6 +42,17 @@
       <div id="cfgMsg"></div>
     </details>
   </div>
+  <div class="card">
+    <details>
+      <summary>🧹 Parents: reset everything <span class="he" style="display:inline">(איפוס הכל)</span></summary>
+      <p class="he" style="margin-top:10px">לבדיקה לפני שהילדים משחקים: מחזיר את שני הילדים לרמה 1 ומוחק את ההיסטוריה והדו"חות מהמכשיר הזה. אפשר גם לרוקן את קבצי התוצאות ב-Git (צריך טוקן מוגדר). הטוקן עצמו לא נמחק.</p>
+      <label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" id="resetGit" style="width:auto" checked> Also empty the results files in Git <span class="he">(גם לרוקן ב-Git)</span></label>
+      <div class="row" style="margin-top:14px">
+        <button class="btn" id="resetAll" style="background:#ef4444;color:#fff">🧹 Reset everything</button>
+      </div>
+      <div id="resetMsg"></div>
+    </details>
+  </div>
 </div>
 <div class="toast" id="toast"></div>
 <script src="config.js"></script>
@@ -72,6 +83,37 @@ $('#testCfg').onclick=async()=>{
     const j=await r.json();
     msg(j.permissions&&j.permissions.push?'Connected – results will be saved to Git ✅':'Connected, but the token cannot write. Give it Contents: Read and write.',!!(j.permissions&&j.permissions.push));
   }catch(e){msg('No internet connection?')}
+};
+
+/* ---------- reset everything ---------- */
+const KIDS=[['neta','Neta',10],['arbel','Arbel',7]];
+const b64enc=s=>{const b=new TextEncoder().encode(s);let bin='';b.forEach(x=>bin+=String.fromCharCode(x));return btoa(bin)};
+const rmsg=(t,ok)=>{$('#resetMsg').innerHTML=`<div class="save ${ok?'ok':'warn'}">${t}</div>`};
+let armed=false,armT;
+async function emptyGitFile(cfg,id,name,age){
+  const path=(cfg.dir?cfg.dir.replace(/\/+$/,'')+'/':'')+'results/'+id+'.json';
+  const api=`https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${path}`;
+  const h={Authorization:'Bearer '+cfg.token,Accept:'application/vnd.github+json'};
+  const r=await fetch(api+'?ref='+encodeURIComponent(cfg.branch||'main')+'&_='+Date.now(),{headers:h,cache:'no-store'});
+  let sha;if(r.ok)sha=(await r.json()).sha;else if(r.status!==404)throw new Error(r.status);
+  const body={message:`Reset ${name}'s reading results`,content:b64enc(JSON.stringify({kid:name,age,sessions:[]},null,2)+'\n'),branch:cfg.branch||'main'};
+  if(sha)body.sha=sha;
+  const p=await fetch(api,{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},h),body:JSON.stringify(body)});
+  if(!p.ok)throw new Error(p.status);
+}
+$('#resetAll').onclick=async()=>{
+  if(!armed){armed=true;$('#resetAll').textContent='⚠️ Tap again to confirm';clearTimeout(armT);
+    armT=setTimeout(()=>{armed=false;$('#resetAll').textContent='🧹 Reset everything'},4000);return}
+  armed=false;$('#resetAll').textContent='🧹 Reset everything';
+  KIDS.forEach(([id])=>['level','history','pending','last'].forEach(k=>{try{localStorage.removeItem('br-'+id+'-'+k)}catch(e){}}));
+  KIDS.forEach(([id])=>{$('#lv-'+id).textContent='Level 1'});
+  if(!$('#resetGit').checked)return rmsg('Done: both kids are back to level 1 on this device ✅',true);
+  const cfg=Object.assign({},window.BR_REPO||{},get('br-gh',{})||{});
+  if(!cfg.token)return rmsg('Reset on this device ✅. Git files not emptied: set the token above first.');
+  rmsg('Reset on this device ✅ Emptying Git files…',true);
+  try{for(const [id,name,age] of KIDS)await emptyGitFile(cfg,id,name,age);
+    rmsg('Done: both kids are back to level 1 and the Git results files are empty ✅',true)}
+  catch(e){rmsg('Reset on this device ✅, but emptying Git failed (error '+e.message+'). Check the token.')}
 };
 })();
 </script>
