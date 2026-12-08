@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neta – Block Reader</title>
+<link rel="stylesheet" href="style.css">
+<style>:root{--accent:#16a34a;--accent2:#7c3aed}</style>
+</head>
+<body>
+<script>
+window.KID = {
+  id: 'neta', name: 'Neta', age: 10, mascot: '⛏️',
+  defaultMinutes: 15, upAfter: 2, sayPraise: false,
+  levels: [
+    {t:'word2pic', list:'all'},   // 1: read a word, pick the picture
+    {t:'pic2word', list:'all'},   // 2: see a picture, pick the word (look-alike words)
+    {t:'sent2pic', bank:'mid'},   // 3: read a clue sentence, pick the picture
+    {t:'fill'},                   // 4: fill in the missing word
+    {t:'story', bank:'short'},    // 5: short story + question
+    {t:'story', bank:'long'}      // 6: longer story, why / what next / main idea
+  ],
+  parentNote: '6 רמות: מילה ← תמונה, תמונה ← מילה (מילים דומות), משפט ← תמונה, השלמת מילה חסרה, סיפור קצר, סיפור ארוך עם שאלת הבנה. כל הנושאים מ-Minecraft ו-Roblox.'
+};
+</script>
+<script src="config.js"></script>
+<script src="engine.js"></script>
+</body>
+</html>

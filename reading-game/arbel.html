@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arbel – Block Reader</title>
+<link rel="stylesheet" href="style.css">
+<style>:root{--accent:#f97316;--accent2:#db2777}</style>
+</head>
+<body>
+<script>
+window.KID = {
+  id: 'arbel', name: 'Arbel', age: 7, mascot: '🐣',
+  defaultMinutes: 10, upAfter: 2, sayPraise: true,
+  levels: [
+    {t:'listen'},                 // 1: hear a word, pick the picture (no reading yet)
+    {t:'letter'},                 // 2: which picture starts with this letter?
+    {t:'word2pic', list:'short'}, // 3: read a short word, pick the picture
+    {t:'pic2word', list:'short'}, // 4: see a picture, pick the short word
+    {t:'sent2pic', bank:'easy'}   // 5: read a simple sentence, pick the picture
+  ],
+  parentNote: '5 רמות מותאמות לגיל 7: האזנה למילה ובחירת תמונה, אות פותחת, קריאת מילה קצרה, תמונה ← מילה קצרה, ומשפט פשוט. המשחק גם מקריא "כל הכבוד" ואת התשובה הנכונה בקול.'
+};
+</script>
+<script src="config.js"></script>
+<script src="engine.js"></script>
+</body>
+</html>

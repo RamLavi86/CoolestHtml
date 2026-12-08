@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Block Reader</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="hero"><div class="mascot">📚</div>
+      <div><h1>Block Reader</h1><div style="font-size:1.2rem">Who is playing? <span class="he" style="display:inline">מי משחק?</span></div></div></div>
+  </div>
+  <div class="kids">
+    <a class="kid card" href="neta.html" style="background:#dcfce7"><div class="m">⛏️</div><b>Neta</b><span id="lv-neta"></span></a>
+    <a class="kid card" href="arbel.html" style="background:#ffedd5"><div class="m">🐣</div><b>Arbel</b><span id="lv-arbel"></span></a>
+  </div>
+  <div class="card">
+    <details>
+      <summary>⚙️ Parents: save results to Git <span class="he" style="display:inline">(שמירת תוצאות ב-Git)</span></summary>
+      <div class="he" style="margin-top:10px">
+        <p>בסוף כל משחק התוצאות נשמרות בקבצים <b>results/neta.json</b> ו-<b>results/arbel.json</b> במאגר ב-GitHub. כדי שהדפדפן יוכל לשמור, צריך להגדיר פעם אחת בכל מכשיר טוקן של GitHub:</p>
+        <ol>
+          <li>ב-GitHub: Settings ← Developer settings ← Personal access tokens ← <b>Fine-grained tokens</b> ← Generate new token.</li>
+          <li>Repository access: <b>Only select repositories</b> ← לבחור רק את המאגר של המשחק.</li>
+          <li>Permissions ← Repository permissions ← <b>Contents: Read and write</b>. שום הרשאה אחרת.</li>
+          <li>להעתיק את הטוקן ולהדביק כאן למטה, ולשמור.</li>
+        </ol>
+        <p>הטוקן נשמר רק בדפדפן של המכשיר הזה ולא עולה ל-Git. אין להכניס אותו לקבצים של המאגר. בלי טוקן, התוצאות נשמרות רק במכשיר ויישלחו ל-Git אחרי שתגדירו אותו.</p>
+      </div>
+      <label for="owner">GitHub user / owner</label><input id="owner" placeholder="e.g. RamLavi86">
+      <label for="repo">Repository</label><input id="repo">
+      <label for="branch">Branch</label><input id="branch" placeholder="main">
+      <label for="dir">Folder inside the repo (empty if the game is at the top)</label><input id="dir">
+      <label for="token">Token</label><input id="token" type="password" placeholder="github_pat_…" autocomplete="off">
+      <div class="row" style="margin-top:14px">
+        <button class="btn primary" id="saveCfg">💾 Save</button>
+        <button class="btn small" id="testCfg">🔌 Test connection</button>
+        <button class="btn small" id="clearTok">Remove token</button>
+      </div>
+      <div id="cfgMsg"></div>
+    </details>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="config.js"></script>
+<script>
+(function(){
+const $=s=>document.querySelector(s);
+const get=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
+const set=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+['neta','arbel'].forEach(id=>{$('#lv-'+id).textContent='Level '+get('br-'+id+'-level',1)});
+const d=window.BR_REPO||{},c=get('br-gh',{})||{};
+let auto={};
+if(/\.github\.io$/i.test(location.hostname)){auto.owner=location.hostname.split('.')[0];const seg=location.pathname.split('/').filter(Boolean);auto.repo=(seg.length&&!/\.html?$/i.test(seg[0]))?seg[0]:location.hostname}
+$('#owner').value=c.owner||auto.owner||d.owner||'';
+$('#repo').value=c.repo||auto.repo||d.repo||'';
+$('#branch').value=c.branch||d.branch||'main';
+$('#dir').value=c.dir!==undefined?c.dir:(d.dir||'');
+$('#token').value=c.token||'';
+const msg=(t,ok)=>{$('#cfgMsg').innerHTML=`<div class="save ${ok?'ok':'warn'}">${t}</div>`};
+function read(){return {owner:$('#owner').value.trim(),repo:$('#repo').value.trim(),branch:$('#branch').value.trim()||'main',dir:$('#dir').value.trim(),token:$('#token').value.trim()}}
+$('#saveCfg').onclick=()=>{set('br-gh',read());msg('Saved on this device ✅',true)};
+$('#clearTok').onclick=()=>{const v=read();v.token='';$('#token').value='';set('br-gh',v);msg('Token removed from this device',true)};
+$('#testCfg').onclick=async()=>{
+  const v=read();set('br-gh',v);
+  if(!v.token)return msg('Enter a token first');
+  try{
+    const r=await fetch(`https://api.github.com/repos/${v.owner}/${v.repo}`,{headers:{Authorization:'Bearer '+v.token,Accept:'application/vnd.github+json'}});
+    if(!r.ok)return msg('Could not reach the repository (error '+r.status+'). Check the owner, repo name and token.');
+    const j=await r.json();
+    msg(j.permissions&&j.permissions.push?'Connected – results will be saved to Git ✅':'Connected, but the token cannot write. Give it Contents: Read and write.',!!(j.permissions&&j.permissions.push));
+  }catch(e){msg('No internet connection?')}
+};
+})();
+</script>
+</body>
+</html>
